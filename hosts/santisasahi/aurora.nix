@@ -11,6 +11,27 @@
   nixpkgs.overlays = [
     inputs.nixos-apple-silicon.overlays.default
     inputs.aurora.overlays.default
+    # Aurora compiles Mesa with clang 21, but this nixpkgs' bindgen wraps the
+    # clang rustc uses (23). With both on the include path one stdatomic.h
+    # shadows the other and the nouveau bindings fail to generate. Give Mesa a
+    # bindgen built on the same clang it compiles with.
+    (final: prev: {
+      mesa = prev.mesa.overrideAttrs (old: {
+        nativeBuildInputs =
+          map (
+            input:
+              if lib.getName input == "rust-bindgen"
+              then
+                final.rust-bindgen.override {
+                  rust-bindgen-unwrapped = final.rust-bindgen-unwrapped.override {
+                    rustc = final.rustc // {inherit (final) llvmPackages;};
+                  };
+                }
+              else input
+          )
+          old.nativeBuildInputs;
+      });
+    })
   ];
 
   # Niri and regreet come from this flake; "minimal" keeps only the hardware
