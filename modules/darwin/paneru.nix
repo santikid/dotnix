@@ -77,6 +77,11 @@ in {
           bundle_id = "com.apple.systempreferences";
           floating = true;
         };
+        onepassword = {
+          title = ".*";
+          bundle_id = "com.1password.1password";
+          floating = true;
+        };
       };
 
       bindings = {
