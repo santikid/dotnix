@@ -15,6 +15,7 @@
 
     home.file = {
       ".config/nvim".source = link "configs/nvim";
+      ".config/rex".source = link "configs/rex";
     };
 
     xdg.enable = true;
