@@ -1,76 +1,90 @@
--- Open a project as a session: pick a folder under ~/Projects/{p,w}, here
--- or on a host reached over ssh, and show a session named after it that
--- starts in that folder. An existing session with that name is reused.
+-- Open a project as a session: pick a folder under ~/Projects/{w,p}, here or
+-- on a host reached over ssh, and show a session named after it that starts in
+-- that folder. An existing session with that name is reused.
+--
+-- Two facts about Rex shape this file. Inside an action, rex.call goes to the
+-- server that owns the focused session, which is a host's server when a pane
+-- on that host is focused. And the app looks a session up on the server it is
+-- asked through.
 
-local ROOTS = { "w", "p" }
+-- A shell command, so that ~ is the home directory of whichever machine runs it.
+local FIND = "find ~/Projects/w ~/Projects/p -mindepth 1 -maxdepth 1 -type d 2>/dev/null"
+-- The server that runs this file has a bare PATH, so name the command in full.
+-- Should eventually be replaced but since the client is only running on macOS right now it should be fine
+local REX = "/opt/homebrew/bin/rex"
 
-local function lines(text)
+local function lines(result)
 	local out = {}
-	for line in (text or ""):gmatch("[^\n]+") do
+	for line in (result and result.stdout or ""):gmatch("[^\n]+") do
 		out[#out + 1] = line
 	end
 	return out
 end
 
--- The find command, with roots given relative to the home directory on
--- whichever machine runs it.
-local function find_argv(home)
-	local argv = { "find" }
-	for _, root in ipairs(ROOTS) do
-		argv[#argv + 1] = home .. "/Projects/" .. root
+-- This machine's own server, whatever is focused: the command always reaches it.
+local here = {}
+function here.call(method, params)
+	local r, err = rex.exec({ REX, "api", "call", method, rex.json.encode(params or {}) }, { timeout = 10 })
+	if not (r and r.ok) then
+		return nil, r and r.stderr or err
 	end
-	for _, word in ipairs({ "-mindepth", "1", "-maxdepth", "1", "-type", "d" }) do
-		argv[#argv + 1] = word
-	end
-	return argv
+	return rex.json.decode(r.stdout)
 end
 
-local function local_projects()
-	local r = rex.exec(find_argv(os.getenv("HOME")), { timeout = 5 })
-	return lines(r and r.stdout)
+-- Every project as a picker item, whose id is /path or host:/path.
+local function projects()
+	local items = {}
+	local function add(prefix, dirs, icon)
+		for _, dir in ipairs(dirs) do
+			local id = prefix .. dir
+			items[#items + 1] = { id = id, title = dir:match("[^/]+$"), subtitle = id, icon = icon }
+		end
+	end
+
+	add("", lines(rex.exec({ "sh", "-c", FIND }, { timeout = 5 })), "folder")
+	local hosts = here.call("hosts.list")
+	for _, host in ipairs(hosts and hosts.hosts or {}) do
+		local endpoint = host.endpoints[1] or ""
+		if endpoint:match("^ssh://") then
+			local ssh = { "ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", endpoint, FIND }
+			add(host.label .. ":", lines(rex.exec(ssh, { timeout = 10 })), "server")
+		end
+	end
+	return items
 end
 
--- Hosts reached over ssh, as { label = ..., endpoint = "ssh://user@host" }.
-local function ssh_hosts()
-	local out = {}
-	local r = rex.call("hosts.list")
-	for _, host in ipairs(r and r.hosts or {}) do
-		for _, endpoint in ipairs(host.endpoints or {}) do
-			if endpoint:match("^ssh://") then
-				out[#out + 1] = { label = host.label, endpoint = endpoint }
-				break
+-- The session called name on server, created in dir if there is none yet.
+-- Rex allows two sessions with one label, so look before creating.
+local function session_for(server, name, dir)
+	local list = assert(server.call("session.list"))
+	for _, session in ipairs(list.sessions or {}) do
+		if session.label == name then
+			return session.session_id
+		end
+	end
+	local shell = rex.layout.block({ flavor = "com.superlogical.terminal.shell", options = { cwd = dir } })
+	return assert(server.call("session.create", { label = name, initial_windows = { { layout = shell } } })).session_id
+end
+
+-- Make the app show a session. host is nil for one on this machine.
+local function show(ctx, server, host, session_id)
+	local select = { action = "session.select", args = { session_id = session_id } }
+	if not host and not ctx.server then
+		rex.client.queue(select.action, select.args)
+	elseif not host then
+		-- Focused on a host: ask through this machine's server, which runs this file.
+		assert(rex.client.perform(select))
+	else
+		-- Ask through the host's server, of which the app is a client too.
+		local clients = assert(server.call("client.list"))
+		for _, client in ipairs(clients.clients or {}) do
+			if client.info and client.info.kind == "app" and client.connection_state == "connected" then
+				select.client_id = client.client_id
+				return assert(server.call("client.perform", select))
 			end
 		end
+		error("the app is not connected to " .. host)
 	end
-	return out
-end
-
-local function remote_projects(host)
-	-- The remote shell expands ~, so the roots need no home directory here.
-	local command = table.concat(find_argv("~"), " ") .. " 2>/dev/null"
-	local r = rex.exec(
-		{ "ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host.endpoint, command },
-		{ timeout = 10 }
-	)
-	return lines(r and r.stdout)
-end
-
-local function pick()
-	local items = {}
-	for _, dir in ipairs(local_projects()) do
-		items[#items + 1] = { id = dir, title = dir:match("[^/]+$"), subtitle = dir, icon = "folder" }
-	end
-	for _, host in ipairs(ssh_hosts()) do
-		for _, dir in ipairs(remote_projects(host)) do
-			items[#items + 1] = {
-				id = host.label .. ":" .. dir,
-				title = dir:match("[^/]+$"),
-				subtitle = host.label .. ":" .. dir,
-				icon = "server",
-			}
-		end
-	end
-	return rex.ui.pick({ title = "Open Project", placeholder = "Project", items = items })
 end
 
 rex.action({
@@ -79,81 +93,29 @@ rex.action({
 	description = "Open a session for a project folder, here or on a host",
 	args = { target = "string?" },
 	run = function(ctx, args)
-		-- target is /path or host:/path. Without one, ask.
 		local target = args.target
+			or rex.ui.pick({ title = "Open Project", placeholder = "Project", items = projects() })
 		if not target then
-			local why
-			target, why = pick()
-			if not target then
-				return { cancelled = why }
-			end
+			return
 		end
-
-		local label, dir = target:match("^([^/:]+):(/.*)$")
-		local server = label and rex.server(label) or rex
+		local host, dir = target:match("^([^/:]+):(/.*)$")
 		dir = dir or target
-		local name = dir:match("[^/]+$"):gsub("%.", "_")
 
-		-- Rex allows two sessions with one label, so look for one first.
-		local session_id
-		local list, err = server.call("session.list")
-		if not list then
-			error("cannot list sessions" .. (label and (" on " .. label) or "") .. ": " .. tostring(err))
-		end
-		for _, session in ipairs(list.sessions or {}) do
-			if session.label == name then
-				session_id = session.session_id
-				break
-			end
+		local server
+		if not host then
+			server = ctx.server and here or rex
+		elseif host == ctx.server then
+			server = rex
+		else
+			server = rex.server(host)
 		end
 
-		if not session_id then
-			local created, create_err = server.call("session.create", {
-				label = name,
-				initial_windows = {
-					{
-						layout = rex.layout.block({
-							flavor = "com.superlogical.terminal.shell",
-							options = { cwd = dir },
-						}),
-					},
-				},
-			})
-			if not created then
-				error("cannot create " .. name .. ": " .. tostring(create_err))
-			end
-			session_id = created.session_id
+		local session_id = session_for(server, dir:match("[^/]+$"):gsub("%.", "_"), dir)
+		-- From the command line the app refuses to switch unless Remote Control
+		-- is on, so there the session is only created.
+		if ctx.origin == "key" or ctx.origin == "palette" then
+			show(ctx, server, host, session_id)
 		end
-
-		-- Show the session, when a person asked for it with a key or the palette.
-		-- From the command line the app refuses unless Remote Control is on in its
-		-- settings, so there the session is only created.
-		local interactive = ctx.origin == "key" or ctx.origin == "palette"
-		local shown = false
-		if interactive and not label then
-			rex.client.queue("session.select", { session_id = session_id })
-			shown = true
-		elseif interactive then
-			-- The app looks a session up on the server it is asked through, so a
-			-- session on a host is requested through that host's server, of which
-			-- the app is a client too.
-			local why = "the app is not connected to " .. label
-			local clients = server.call("client.list")
-			for _, client in ipairs(clients and clients.clients or {}) do
-				if client.info and client.info.kind == "app" and client.connection_state == "connected" then
-					shown, why = server.call("client.perform", {
-						client_id = client.client_id,
-						action = "session.select",
-						args = { session_id = session_id },
-					})
-					break
-				end
-			end
-			if not shown then
-				error(name .. " is ready on " .. label .. ", but Rex could not show it: " .. tostring(why))
-			end
-			shown = true
-		end
-		return { session_id = session_id, label = name, host = label, shown = shown }
+		return { session_id = session_id }
 	end,
 })
