@@ -71,7 +71,6 @@ in {
     (chromium.override {
       enableWideVine = true;
     })
-    teams-for-linux
     thunderbird
     brightnessctl
     libinput
