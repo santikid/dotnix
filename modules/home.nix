@@ -51,6 +51,11 @@
       enableScDaemon = true;
     };
 
+    programs.ssh = {
+      enable = true;
+      enableDefaultConfig = false;
+    };
+
     programs.git = {
       enable = true;
       settings = {

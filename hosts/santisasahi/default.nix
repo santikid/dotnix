@@ -116,12 +116,8 @@ in {
       macos = "nix shell nixpkgs#asahi-bless -c sh -c 'sudo \"$(command -v asahi-bless)\" --set-boot-macos --yes && sudo reboot'";
     };
 
-    programs.ssh = {
-      enable = true;
-      enableDefaultConfig = false;
-      settings."*" = {
-        IdentityAgent = "~/.1password/agent.sock";
-      };
+    programs.ssh.settings."*" = {
+      IdentityAgent = "~/.1password/agent.sock";
     };
   };
 
