@@ -53,10 +53,35 @@ jobs:
             .#nixosConfigurations.santisasahi.config.system.build.toplevel.drvPath
           printf '\n'
 
+      # The parts most likely to break on a nixpkgs update go first, and are
+      # published on their own so a later failure does not cost a kernel rebuild.
+      - name: Build kernel, boot chain and Mesa
+        run: |
+          nix build \
+            --print-build-logs \
+            --keep-going \
+            --out-link hardware \
+            --print-out-paths \
+            --max-jobs 1 \
+            --cores 4 \
+            .#nixosConfigurations.santisasahi.config.boot.kernelPackages.kernel \
+            .#nixosConfigurations.santisasahi.config.system.build.auroraStage2 \
+            .#nixosConfigurations.santisasahi.config.hardware.graphics.package
+
+      - name: Publish kernel, boot chain and Mesa
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          : "${ATTIC_TOKEN:?ATTIC_TOKEN is unavailable in this workflow}"
+          export XDG_CONFIG_HOME="$PWD/.ci-config"
+          ./attic-client/bin/attic login forgejo http://opal:8180 "$ATTIC_TOKEN"
+          ./attic-client/bin/attic push forgejo:dotnix hardware*
+
       - name: Build system
         run: |
           nix build \
             --print-build-logs \
+            --keep-going \
             --out-link result \
             --print-out-paths \
             --max-jobs 1 \

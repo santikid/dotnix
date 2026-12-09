@@ -5,12 +5,39 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }: {
   # Order matters: Aurora's overlay replaces packages from nixos-apple-silicon's.
   nixpkgs.overlays = [
     inputs.nixos-apple-silicon.overlays.default
-    inputs.aurora.overlays.default
+    # Aurora's overlay, restricted. It adds its own aurora-* packages, which
+    # all pass through, and it also replaces stock nixpkgs packages. Only the
+    # replacements listed in `keep` stay global; the rest are parked under
+    # `auroraPatched`, so nothing else gets rebuilt against them and patches
+    # for desktops this host does not run (GNOME, KDE, Firefox) never apply.
+    (final: prev: let
+      aurora = inputs.aurora.overlays.default final prev;
+      replaced = lib.filterAttrs (name: _: prev ? ${name}) aurora;
+      keep = [
+        # Boot chain, kernel and graphics.
+        "linux-asahi"
+        "m1n1"
+        "uboot-asahi"
+        "mesa"
+        # Audio and speaker protection.
+        "alsa-ucm-conf-asahi"
+        "asahi-audio"
+        "bankstown-lv2"
+        "lsp-plugins"
+        "speakersafetyd"
+        # Touch ID.
+        "fprintd"
+        "libfprint"
+      ];
+    in
+      removeAttrs aurora (lib.subtractLists keep (lib.attrNames replaced))
+      // {auroraPatched = replaced;})
     # Aurora compiles Mesa with clang 21, but this nixpkgs' bindgen wraps the
     # clang rustc uses (23). With both on the include path one stdatomic.h
     # shadows the other and the nouveau bindings fail to generate. Give Mesa a
@@ -33,6 +60,12 @@
       });
     })
   ];
+
+  # Aurora's patched daemons, used as services only instead of replacing the
+  # packages that half the desktop links against.
+  services.upower.package = pkgs.auroraPatched.upower;
+  services.udisks2.package = pkgs.auroraPatched.udisks;
+  services.power-profiles-daemon.package = pkgs.auroraPatched.power-profiles-daemon;
 
   # Niri and regreet come from this flake; "minimal" keeps only the hardware
   # services (the default would pull in KDE Plasma and its login manager).
