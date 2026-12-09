@@ -1,6 +1,7 @@
 name: santisasahi CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -17,7 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SANTISASAHI_FIRMWARELESS_CI: "1"
   NIX_CONFIG: |
     experimental-features = nix-command flakes
     extra-substituters = http://opal:8180/dotnix
@@ -25,7 +25,7 @@ env:
 
 jobs:
   build:
-    name: Build santisasahi without peripheral firmware
+    name: Build santisasahi
     runs-on: nix-aarch64-linux
     steps:
       - name: Check out the repository
@@ -38,36 +38,32 @@ jobs:
         run: |
           node --version
           nix --version
-          test "$SANTISASAHI_FIRMWARELESS_CI" = 1
           test "$(nix eval --impure --raw --expr 'builtins.currentSystem')" = aarch64-linux
 
       - name: Prepare Attic client
         run: |
           nix build \
-            --impure \
             --out-link attic-client \
             .#nixosConfigurations.santisasahi.pkgs.attic-client
 
-      - name: Evaluate firmware-free system
+      - name: Evaluate system
         run: |
           nix eval \
-            --impure \
             --raw \
             .#nixosConfigurations.santisasahi.config.system.build.toplevel.drvPath
           printf '\n'
 
-      - name: Build firmware-free system
+      - name: Build system
         run: |
           nix build \
             --print-build-logs \
-            --impure \
             --out-link result \
             --print-out-paths \
             --max-jobs 1 \
-            --cores 2 \
+            --cores 4 \
             .#nixosConfigurations.santisasahi.config.system.build.toplevel
 
-      - name: Publish firmware-free system closure
+      - name: Publish system closure
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
         run: |
@@ -109,7 +105,7 @@ jobs:
 
           commit_titles="$(
             printf '%s' "$COMMITS_JSON" |
-              nix run nixpkgs#jq -- --raw-output '.[].message | split("\n")[0]'
+              nix run nixpkgs#jq -- --raw-output '(. // [])[].message | split("\n")[0]'
           )"
 
           nix shell nixpkgs#curl --command curl \

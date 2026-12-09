@@ -11,10 +11,6 @@ ATTIC_BOOTSTRAP_ENV = env NIX_CONFIG="$$(printf '%s\n' "$$NIX_CONFIG" \
 	'substituters = https://cache.nixos.org/ $(ATTIC_URL)' \
 	'trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= $(ATTIC_PUBLIC_KEY)')"
 
-ifeq ($(HOSTNAME),santisasahi)
-	NIX_REBUILD_FLAGS += --impure
-endif
-
 # Detect system type (Linux or Darwin)
 SYS_TYPE := $(shell uname -s)
 
@@ -36,8 +32,7 @@ check:
 	nix eval .#nixosConfigurations.lime.config.system.build.toplevel.drvPath --raw
 	nix eval .#nixosConfigurations.jade.config.system.build.toplevel.drvPath --raw
 	nix eval .#nixosConfigurations.ruby.config.system.build.toplevel.drvPath --raw
-	nix eval .#nixosConfigurations.santisasahi.config.networking.hostName --raw
-	nix eval .#nixosConfigurations.santisasahi.config.home-manager.users.santi.home.activationPackage.drvPath --raw
+	nix eval .#nixosConfigurations.santisasahi.config.system.build.toplevel.drvPath --raw
 
 rebuild:
 ifeq ($(SYS_TYPE),Linux)

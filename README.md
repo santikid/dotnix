@@ -1,6 +1,6 @@
 # dotnix
 
-Personal Nix flake for macOS, NixOS, Linux containers, and Asahi NixOS hosts.
+Personal Nix flake for macOS, NixOS, Linux containers, and an Apple Silicon NixOS host.
 
 ## Hosts
 
@@ -11,7 +11,7 @@ Personal Nix flake for macOS, NixOS, Linux containers, and Asahi NixOS hosts.
 | `jade` | `x86_64-linux` | Public VPS running ingress |
 | `lime` | `x86_64-linux` | NixOS backup server |
 | `ruby` | `x86_64-linux` | Incus VM |
-| `santisasahi` | `aarch64-linux` | Asahi NixOS laptop |
+| `santisasahi` | `aarch64-linux` | Apple Silicon NixOS laptop (Aurora Silicon stack) |
 
 ## Maintenance
 
@@ -26,8 +26,6 @@ make rekey
 ```
 
 `make bootstrap` supplies the Opal and NixOS cache URLs and signing keys through `NIX_CONFIG`, replacing stale cache settings for that rebuild. Once that configuration is active, regular `make rebuild` invocations use the cache automatically.
-
-`santisasahi` rebuilds use `--impure` because the Apple Silicon firmware lives outside the flake.
 
 ## Installing On macOS
 
@@ -90,9 +88,11 @@ nixos-install --flake /mnt/.nix#<machine> \
   --option extra-trusted-public-keys 'dotnix:N7VDgNbJ+yj6YV97+97s5HrxQ38+27OSPm17BexG3qA='
 ```
 
-## Installing Asahi NixOS
+## Installing NixOS on Apple Silicon
 
-Asahi installation follows the `nix-community/nixos-apple-silicon` partitioning flow. Create and mount the root subvolumes:
+`santisasahi` runs the [Aurora Silicon](https://github.com/aurora-silicon/nixos-aurora) kernel, boot chain and Mesa on top of `nix-community/nixos-apple-silicon`, built against this flake's nixpkgs.
+
+From macOS, run the Asahi Linux installer and pick "UEFI environment only". It creates the stub macOS, the EFI partition with this Mac's vendor firmware, and the first-stage boot loader. Then boot the `nixos-apple-silicon` installer image from USB. Create and mount the root subvolumes:
 
 ```bash
 sgdisk /dev/nvme0n1 -n 0:0 -s
@@ -114,9 +114,11 @@ fatlabel /dev/disk/by-partuuid/`cat /proc/device-tree/chosen/asahi,efi-system-pa
 mount /dev/disk/by-label/EFI /mnt/boot
 ```
 
-Install with an impurity allowance for host-local firmware:
+Clone the flake to `/mnt/.nix` and install. Peripheral firmware is read from the EFI partition at boot, so the build is pure:
 
 ```bash
 mkdir -p /mnt/tmp
-TMPDIR=/mnt/tmp nixos-install --impure --flake /mnt/.nix#santisasahi
+TMPDIR=/mnt/tmp nixos-install --flake /mnt/.nix#santisasahi
 ```
+
+The install writes GRUB and Aurora's second-stage loader (`m1n1/boot.bin`) to the EFI partition. The first stage stays the one the Asahi installer put there.

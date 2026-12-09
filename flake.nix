@@ -29,6 +29,12 @@
     nixos-apple-silicon.url = "github:nix-community/nixos-apple-silicon/main";
     nixos-apple-silicon.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Aurora Silicon experiment. Built against this flake's nixpkgs and
+    # nixos-apple-silicon, so nothing comes from Aurora's binary cache.
+    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
+    aurora.inputs.nixpkgs.follows = "nixpkgs";
+    aurora.inputs.apple-silicon.follows = "nixos-apple-silicon";
+
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -45,6 +51,7 @@
     homebrew-cask,
     sops-nix,
     nixos-apple-silicon,
+    aurora,
     ...
   }: let
     lib = nixpkgs.lib;
@@ -118,6 +125,8 @@
         system = "aarch64-linux";
         extraModules = [
           nixos-apple-silicon.nixosModules.default
+          aurora.nixosModules.default
+          aurora.nixosModules.installed
           ./hosts/santisasahi
           ./modules/linux/desktop/niri
           ./modules/coding-agents.nix
