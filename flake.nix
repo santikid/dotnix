@@ -31,6 +31,10 @@
 
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Prebuilt release binary; the flake allows the unfree rex package itself.
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+    rex.inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = inputs @ {
     self,
@@ -106,6 +110,7 @@
           ./hosts/ruby
           ./modules/linux/server.nix
           ./modules/coding-agents.nix
+          ./modules/rex.nix
         ];
       };
 
