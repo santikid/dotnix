@@ -1,6 +1,21 @@
-{inputs, ...}: let
+{
+  inputs,
+  config,
+  lib,
+  ...
+}: let
   # Mirrors modules/linux/desktop/niri/lib/binds.nix, with niri's Mod mapped to cmd.
   modifier = "cmd";
+
+  # paneru's cmd+shift+N binds (move window to workspace N) swallow the stock
+  # screenshot shortcuts, so move them to cmd+ctrl+N like niri's screenshot binds.
+  # Hotkey ID -> [ascii keycode modifierFlags]; flags: shift 131072, ctrl 262144, cmd 1048576.
+  screenshotHotkeys = {
+    # The copy-to-clipboard variants (29, 31) already default to cmd+ctrl+shift+N.
+    "28" = [51 20 1310720]; # cmd+ctrl+3: save screen to file
+    "30" = [52 21 1310720]; # cmd+ctrl+4: save selected area to file
+    "184" = [53 23 1310720]; # cmd+ctrl+5: screenshot and recording options
+  };
 in {
   imports = [
     inputs.paneru.darwinModules.paneru
@@ -114,4 +129,20 @@ in {
       };
     };
   };
+
+  # Merge per hotkey ID with -dict-add: system.defaults.CustomUserPreferences would
+  # replace the whole AppleSymbolicHotKeys dict and reset every other shortcut.
+  system.activationScripts.postActivation.text = let
+    asUser = "sudo -u ${config.system.primaryUser}";
+    plist = parameters: "<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array>${
+      lib.concatMapStrings (n: "<integer>${toString n}</integer>") parameters
+    }</array></dict></dict>";
+  in ''
+    ${lib.concatStrings (lib.mapAttrsToList (id: parameters: ''
+        ${asUser} defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add ${id} '${plist parameters}'
+      '')
+      screenshotHotkeys)}
+    # defaults write doesn't tell the running session to reload the prefs.
+    ${asUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+  '';
 }
