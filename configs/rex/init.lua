@@ -29,7 +29,22 @@ rex.bind("repeat/shift+j", "pane.resize", { amount = 5, direction = "down" })
 rex.bind("repeat/shift+k", "pane.resize", { amount = 5, direction = "up" })
 rex.bind("repeat/shift+l", "pane.resize", { amount = 5, direction = "right" })
 
+-- Tabs (tmux windows)
+rex.bind("ctrl+a>c", "client.tab.new")
+rex.bind("ctrl+a>n", "client.tab.next")
+rex.bind("ctrl+a>p", "client.tab.previous")
+rex.bind("ctrl+a>,", "client.tab.rename")
+for index = 1, 9 do
+  rex.bind("ctrl+a>" .. index, "client.tab.goto", { index = index })
+end
+
+-- Splits and closing
+rex.bind("ctrl+a>shift+5", "pane.split.right") -- %
+rex.bind("ctrl+a>-", "pane.split.down")
+rex.bind("ctrl+a>x", "pane.close")
+rex.bind("ctrl+a>shift+x", "session.close")
+
 -- Project picker (projects.lua): open a session for a project folder, here or
 -- on a host. Also in the command palette as "Open Project…".
 require("projects")
-rex.bind("ctrl+a>p", "project_open")
+rex.bind("ctrl+a>g", "project_open")
