@@ -88,14 +88,6 @@
     timeout = 5;
   };
 
-  # Touch ID at the lock screen, on top of Aurora's sudo and polkit. swaylock
-  # only starts PAM on Enter, so the password is checked first: type it, or
-  # press Enter on an empty field and touch the sensor.
-  security.pam.services.swaylock = {
-    fprintAuth = true;
-    rules.auth.fprintd.order = config.security.pam.services.swaylock.rules.auth.unix.order + 1;
-  };
-
   # Aurora's module adds its binary cache as a trusted substituter. Nothing
   # built from this flake's nixpkgs is in it, so keep only the Opal cache.
   nix.settings = {

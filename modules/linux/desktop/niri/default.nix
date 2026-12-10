@@ -67,7 +67,10 @@
   };
   niri = scripts // binds;
 in {
-  imports = [(import ./noctalia.nix {inherit theme user;})];
+  imports = [
+    (import ./hyprlock.nix {inherit theme user;})
+    (import ./noctalia.nix {inherit theme user;})
+  ];
 
   environment.systemPackages = [
     browserPackage
@@ -77,7 +80,6 @@ in {
     pkgs.wdisplays
     pkgs.slurp
     pkgs.swayidle
-    pkgs.swaylock
     pkgs.wl-clipboard
     pkgs.xdg-utils
     pkgs.xwayland-satellite
@@ -114,7 +116,6 @@ in {
     XKB_DEFAULT_VARIANT = "mac";
   };
 
-  security.pam.services.swaylock = {};
   security.rtkit.enable = true;
 
   services.gnome.gnome-keyring.enable = true;

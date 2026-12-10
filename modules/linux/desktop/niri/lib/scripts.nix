@@ -5,61 +5,21 @@
   pkgs,
   theme,
 }: let
-  inherit (theme) colors cursor;
-  uiFont = theme.fonts.ui;
+  inherit (theme) cursor;
 
-  hex = color: lib.removePrefix "#" color;
-  withAlpha = color: alpha: "${hex color}${alpha}";
-
-  lockCommand = lib.concatStringsSep " " [
-    (lib.getExe pkgs.swaylock)
-    "-f"
-    "-c"
-    "${hex colors.bar}"
-    "--ignore-empty-password"
-    "--show-failed-attempts"
-    "--font"
-    uiFont
-    "--font-size"
-    "16"
-    "--indicator-idle-visible"
-    "--indicator-radius"
-    "92"
-    "--indicator-thickness"
-    "7"
-    "--ring-color"
-    "${hex colors.surface}"
-    "--ring-ver-color"
-    "${hex colors.warning}"
-    "--ring-wrong-color"
-    "${hex colors.critical}"
-    "--ring-clear-color"
-    "${hex colors.muted}"
-    "--key-hl-color"
-    "${hex colors.selected}"
-    "--bs-hl-color"
-    "${hex colors.critical}"
-    "--inside-color"
-    "${withAlpha colors.bar "cc"}"
-    "--inside-ver-color"
-    "${withAlpha colors.bar "cc"}"
-    "--inside-wrong-color"
-    "${withAlpha colors.bar "cc"}"
-    "--inside-clear-color"
-    "${withAlpha colors.bar "cc"}"
-    "--line-color"
-    "${withAlpha colors.barBorder "00"}"
-    "--separator-color"
-    "${withAlpha colors.barBorder "00"}"
-    "--text-color"
-    "${hex colors.text}"
-    "--text-ver-color"
-    "${hex colors.text}"
-    "--text-wrong-color"
-    "${hex colors.critical}"
-    "--text-clear-color"
-    "${hex colors.text}"
-  ];
+  # hyprlock stays in the foreground until the session is unlocked, so start
+  # it in the background (once) and give it a moment to cover the screen
+  # before swayidle lets the machine go to sleep.
+  lock = pkgs.writeShellApplication {
+    name = "lock-screen";
+    runtimeInputs = [config.programs.hyprlock.package pkgs.coreutils pkgs.procps];
+    text = ''
+      pidof hyprlock >/dev/null && exit 0
+      hyprlock --immediate-render --no-fade-in >/dev/null 2>&1 &
+      sleep 0.5
+    '';
+  };
+  lockCommand = lib.getExe lock;
 
   screenshot = pkgs.writeShellApplication {
     name = "screenshot";
