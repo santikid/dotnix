@@ -4,6 +4,9 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
+    srvctl.url = "github:santikid/srvctl";
+    srvctl.inputs.nixpkgs.follows = "nixpkgs";
+
     llm-agents.url = "github:numtide/llm-agents.nix";
 
     home-manager.url = "github:nix-community/home-manager/master";
@@ -91,6 +94,7 @@
         system = "x86_64-linux";
         extraModules = [
           ./hosts/opal
+          ./modules/linux/srvctl.nix
           ./modules/linux/monitored-server.nix
         ];
       };
@@ -107,6 +111,7 @@
         system = "x86_64-linux";
         extraModules = [
           ./hosts/jade
+          ./modules/linux/srvctl.nix
           ./modules/linux/monitored-server.nix
         ];
       };

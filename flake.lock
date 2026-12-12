@@ -585,6 +585,7 @@
         "paneru": "paneru",
         "rex": "rex",
         "sops-nix": "sops-nix",
+        "srvctl": "srvctl",
         "zen-browser": "zen-browser"
       }
     },
@@ -605,6 +606,26 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "srvctl": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797096633,
+        "narHash": "sha256-VkQmiTo0ZKwTeps7RlZ9WfDIm31i3zTN8EgKv0MSna0=",
+        "owner": "santikid",
+        "repo": "srvctl",
+        "rev": "a828d17338195dd9cf0a12d3b9c0335e743d51d8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "santikid",
+        "repo": "srvctl",
         "type": "github"
       }
     },
