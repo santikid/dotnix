@@ -15,6 +15,33 @@
     };
     loader.efi.canTouchEfiVariables = true;
     supportedFilesystems = ["btrfs"];
+    # e1000e only offers the disable-k1 private flag on Linux >= 7.1.
+    kernelPackages = pkgs.linuxPackages_latest;
+  };
+
+  # The onboard I219-LM wedges its transmit ring ("Detected Hardware Unit
+  # Hang") and takes the host offline. Same workarounds as on obsidian, where
+  # TSO/GSO off is what held. TSO/GSO go first so they still apply if the
+  # kernel stops offering disable-k1.
+  systemd.services.i219-workarounds = let
+    nic = "enp0s31f6";
+  in {
+    description = "Apply Intel I219 stability workarounds";
+    wantedBy = ["network-pre.target"];
+    before = ["network-pre.target"];
+    wants = ["sys-subsystem-net-devices-${nic}.device"];
+    after = ["sys-subsystem-net-devices-${nic}.device"];
+    path = [pkgs.ethtool];
+    script = ''
+      ethtool -K ${nic} tso off gso off
+      ethtool --set-priv-flags ${nic} disable-k1 on
+      ethtool --show-priv-flags ${nic}
+      ethtool -k ${nic}
+    '';
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
   };
 
   networking = {
