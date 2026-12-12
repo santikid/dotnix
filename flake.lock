@@ -616,11 +616,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797099434,
-        "narHash": "sha256-c+61BRB3hlrZ+WvSORoY1juHR6V3fyHmJb8DjBT8flw=",
+        "lastModified": 1797103818,
+        "narHash": "sha256-tbVzNbxf0EWK0HOH7PU/y/5FsUv6KtN3Wq/5xXktotQ=",
         "owner": "santikid",
         "repo": "srvctl",
-        "rev": "29510f000d9e46e2ea3e5d99ca7b925ee70a8a68",
+        "rev": "d3b8321ac88e69ee1e458103640d7ff9a3190af6",
         "type": "github"
       },
       "original": {
