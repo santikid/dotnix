@@ -42,7 +42,9 @@
   };
 
   systemd.tmpfiles.rules = [
-    "d /srv 2775 root users -"
+    # Git refuses a checkout whose top directory belongs to another user,
+    # and srvctl runs Git as the owner of the checkout.
+    "d /srv 2775 ${user.name} users -"
   ];
 
   hardware = {
