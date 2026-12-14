@@ -1,4 +1,4 @@
-.PHONY: all bootstrap check format rebuild rekey regenerate-keys sync update upgrade
+.PHONY: all bootstrap check format rebuild rekey regenerate-keys setup-nvim sync update upgrade
 
 HOSTNAME := $(shell hostname)
 NIX_REBUILD_FLAGS :=
@@ -15,7 +15,7 @@ ATTIC_BOOTSTRAP_ENV = env NIX_CONFIG="$$(printf '%s\n' "$$NIX_CONFIG" \
 SYS_TYPE := $(shell uname -s)
 
 all:
-	@echo "no command supplied (bootstrap/check/format/rebuild/rekey/update/upgrade)"
+	@echo "no command supplied (bootstrap/check/format/rebuild/rekey/setup-nvim/update/upgrade)"
 
 rekey:
 	nix-shell -p sops --run "sops updatekeys secrets/*.yaml"
@@ -25,6 +25,9 @@ regenerate-keys: rekey
 format:
 	nix fmt
 	nix develop --command stylua -g "*.lua" -- $(CURDIR)/configs/nvim
+
+setup-nvim:
+	nvim --headless -i NONE '+Lazy! restore' +qa
 
 check:
 	nix eval .#darwinConfigurations.santibook.system.drvPath --raw

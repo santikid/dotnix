@@ -1,3 +1,22 @@
+-- Snacks defaults to checking out the selected revision, even for file history.
+local function copy_commit(picker, item)
+	picker:close()
+	if item then
+		vim.fn.setreg('"', item.commit)
+		vim.notify("Copied " .. item.commit)
+	end
+end
+
+local function navigate_hunk(direction, motion)
+	return function()
+		if vim.wo.diff then
+			vim.cmd.normal({ vim.v.count1 .. motion, bang = true })
+		else
+			require("gitsigns").nav_hunk(direction)
+		end
+	end
+end
+
 return {
 	{
 		"folke/snacks.nvim",
@@ -16,7 +35,18 @@ return {
 				enabled = true,
 				timeout = 3000,
 			},
-			picker = { enabled = true },
+			picker = {
+				enabled = true,
+				sources = {
+					files = { hidden = true },
+					projects = {
+						dev = { "~/Projects/p", "~/Projects/co", "~/Projects/w" },
+						recent = false,
+					},
+					git_log_file = { confirm = copy_commit },
+					git_log_line = { confirm = copy_commit },
+				},
+			},
 			quickfile = { enabled = true },
 			scope = { enabled = true },
 			scroll = { enabled = true },
@@ -105,6 +135,34 @@ return {
 				desc = "References",
 			},
 			{
+				"<leader>gd",
+				function()
+					Snacks.picker.git_diff()
+				end,
+				desc = "Git Diff",
+			},
+			{
+				"<leader>gl",
+				function()
+					Snacks.picker.git_log_file()
+				end,
+				desc = "File History",
+			},
+			{
+				"<leader>gL",
+				function()
+					Snacks.picker.git_log_line()
+				end,
+				desc = "Line History",
+			},
+			{
+				"<leader>gS",
+				function()
+					Snacks.picker.git_status()
+				end,
+				desc = "Git Status",
+			},
+			{
 				"<leader>gg",
 				function()
 					Snacks.lazygit()
@@ -152,6 +210,27 @@ return {
 					Snacks.picker.files()
 				end,
 				desc = "Find Files",
+			},
+			{
+				"<leader>fh",
+				function()
+					Snacks.picker.help()
+				end,
+				desc = "Help Tags",
+			},
+			{
+				"<leader>fu",
+				function()
+					Snacks.picker.undo()
+				end,
+				desc = "Undo History",
+			},
+			{
+				"<leader>fG",
+				function()
+					Snacks.picker.git_grep()
+				end,
+				desc = "Grep Tracked Files",
 			},
 			{
 				"<leader>fg",
@@ -216,19 +295,22 @@ return {
 		event = "BufReadPre",
 		opts = {},
 		keys = {
+			{ "]c", navigate_hunk("next", "]c"), desc = "Next Hunk" },
+			{ "[c", navigate_hunk("prev", "[c"), desc = "Prev Hunk" },
 			{
-				"]c",
+				"<leader>gs",
 				function()
-					require("gitsigns").nav_hunk("next")
+					require("gitsigns").stage_hunk()
 				end,
-				desc = "Next Hunk",
+				desc = "Stage / Unstage Hunk",
 			},
 			{
-				"[c",
+				"<leader>gs",
 				function()
-					require("gitsigns").nav_hunk("prev")
+					require("gitsigns").stage_hunk({ vim.fn.line("."), vim.fn.line("v") })
 				end,
-				desc = "Prev Hunk",
+				mode = "x",
+				desc = "Stage / Unstage Selected Lines",
 			},
 			{
 				"<leader>gp",

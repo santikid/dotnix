@@ -1,3 +1,12 @@
+local function is_lockfile(bufnr)
+	local name = vim.fs.basename(vim.api.nvim_buf_get_name(bufnr))
+	return name:match("%.lock$")
+		or name:match("%-lock%.json$")
+		or name == "pnpm-lock.yaml"
+		or name == "bun.lockb"
+		or name == "npm-shrinkwrap.json"
+end
+
 local function format()
 	require("conform").format({ async = true })
 end
@@ -53,6 +62,7 @@ return {
 			format_on_save = function(bufnr)
 				if
 					vim.b[bufnr].disable_autoformat
+					or is_lockfile(bufnr)
 					or vim.bo[bufnr].buftype ~= ""
 					or vim.bo[bufnr].filetype == "bigfile"
 				then

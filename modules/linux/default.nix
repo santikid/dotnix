@@ -30,7 +30,6 @@
   environment.systemPackages = [
     pkgs.coreutils
     pkgs.gnumake
-    pkgs.fd
     pkgs.curl
     pkgs.wget
     pkgs.zip

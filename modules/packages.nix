@@ -5,6 +5,7 @@
     pkgs.ncdu
     pkgs.jq
     pkgs.ripgrep
+    pkgs.fd
     pkgs.fzf
     pkgs.gh
     pkgs.forgejo-cli

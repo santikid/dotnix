@@ -2,11 +2,15 @@ local parsers = {
 	"astro",
 	"bash",
 	"css",
+	"diff",
+	"git_rebase",
+	"gitcommit",
 	"html",
 	"javascript",
 	"json",
 	"json5",
 	"lua",
+	"make",
 	"markdown",
 	"markdown_inline",
 	"nix",
@@ -16,8 +20,10 @@ local parsers = {
 	"scss",
 	"svelte",
 	"swift",
+	"toml",
 	"tsx",
 	"typescript",
+	"yaml",
 }
 
 return {
@@ -29,7 +35,10 @@ return {
 		config = function()
 			-- The installer skips existing languages and also installs inherited
 			-- queries (ecma, jsx, html_tags), which do not have parser binaries.
-			require("nvim-treesitter").install(parsers)
+			local install = require("nvim-treesitter").install(parsers)
+			if #vim.api.nvim_list_uis() == 0 and not install:wait() then
+				vim.cmd.cquit()
+			end
 		end,
 	},
 	{
