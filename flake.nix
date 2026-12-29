@@ -123,6 +123,7 @@
           ./modules/linux/server.nix
           ./modules/coding-agents.nix
           ./modules/rex.nix
+          ./modules/t3code.nix
         ];
       };
 
